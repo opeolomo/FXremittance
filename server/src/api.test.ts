@@ -1,25 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Quote, Transfer } from '../../src/domain/types';
-import { FALLBACK_RATES } from '../../src/services/rateProviders';
-import { buildApp } from './app';
-import { migrate, pgliteDb, postgresDb, type Db } from './db';
-import { staticRates } from './rates';
 import { runSimulatorTick } from './simulator';
+import { createTestApp, verifiedUser, type TestApp } from './testkit';
 
-let db: Db;
-let app: Awaited<ReturnType<typeof buildApp>>;
-const ALICE = 'cus_alice_0000000000000001';
-const BOB = 'cus_bob_00000000000000000002';
+let t: TestApp;
+let db: TestApp['db'];
+let app: TestApp['app'];
+let ALICE = '';
+let BOB = '';
 
 beforeAll(async () => {
-  // In-memory embedded Postgres by default; set TEST_DATABASE_URL to run against a real server.
-  db = process.env.TEST_DATABASE_URL ? postgresDb(process.env.TEST_DATABASE_URL) : await pgliteDb();
-  if (process.env.TEST_DATABASE_URL) {
-    await db.query('DROP SCHEMA public CASCADE');
-    await db.query('CREATE SCHEMA public');
-  }
-  await migrate(db);
-  app = await buildApp({ db, rates: staticRates({ ...FALLBACK_RATES, live: true, source: 'test' }), rateLimit: false });
+  t = await createTestApp();
+  ({ db, app } = t);
+  ALICE = (await verifiedUser(t)).cookie;
+  BOB = (await verifiedUser(t)).cookie;
 }, 60_000);
 
 afterAll(async () => {
@@ -32,7 +26,7 @@ const call = (method: 'GET' | 'POST' | 'DELETE', url: string, opts: { body?: unk
     method,
     url,
     payload: opts.body as never,
-    headers: { ...(opts.customer !== '' ? { 'x-customer-id': opts.customer ?? ALICE } : {}), ...opts.headers },
+    headers: { ...(opts.customer !== '' ? { cookie: opts.customer ?? ALICE } : {}), ...opts.headers },
   });
 
 const quoteBody = {

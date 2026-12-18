@@ -134,6 +134,70 @@ const MIGRATIONS: { id: string; sql: string }[] = [
       CREATE INDEX transfer_events_transfer_idx ON transfer_events (transfer_id, id);
     `,
   },
+  {
+    // Accounts, sessions and identity verification. From here on, customer_id
+    // columns hold a users.id (rows from the anonymous prototype stay orphaned).
+    id: '002_accounts_kyc',
+    sql: `
+      CREATE TABLE users (
+        id              text PRIMARY KEY,
+        email           text NOT NULL UNIQUE,
+        password_hash   text NOT NULL,
+        full_name       text NOT NULL,
+        failed_logins   integer NOT NULL DEFAULT 0,
+        locked_until    timestamptz,
+        last_login_at   timestamptz,
+        created_at      timestamptz NOT NULL DEFAULT now()
+      );
+
+      CREATE TABLE sessions (
+        id            text PRIMARY KEY,
+        user_id       text NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        created_at    timestamptz NOT NULL DEFAULT now(),
+        last_seen_at  timestamptz NOT NULL DEFAULT now(),
+        expires_at    timestamptz NOT NULL,
+        ip            text,
+        user_agent    text
+      );
+      CREATE INDEX sessions_user_idx ON sessions (user_id);
+
+      CREATE TABLE kyc_profiles (
+        user_id               text PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+        status                text NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'needs_info')),
+        reason                text,
+        first_name            text NOT NULL,
+        last_name             text NOT NULL,
+        date_of_birth         date NOT NULL,
+        nationality           char(2) NOT NULL,
+        country_of_residence  char(2) NOT NULL,
+        address_line1         text NOT NULL,
+        address_line2         text,
+        city                  text NOT NULL,
+        postal_code           text NOT NULL,
+        phone                 text NOT NULL,
+        occupation            text NOT NULL,
+        source_of_funds       text NOT NULL,
+        document_type         text NOT NULL,
+        document_country      char(2) NOT NULL,
+        document_last4        text NOT NULL,
+        document_expiry       date NOT NULL,
+        provider              text NOT NULL,
+        provider_reference    text NOT NULL,
+        submitted_at          timestamptz NOT NULL,
+        reviewed_at           timestamptz,
+        updated_at            timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX kyc_pending_idx ON kyc_profiles (submitted_at) WHERE status = 'pending';
+
+      CREATE TABLE kyc_events (
+        id          bigserial PRIMARY KEY,
+        user_id     text NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        status      text NOT NULL,
+        note        text,
+        created_at  timestamptz NOT NULL DEFAULT now()
+      )
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<string[]> {

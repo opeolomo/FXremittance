@@ -1,7 +1,8 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getCountry } from '../data/countries';
 import { buildQuote, type QuoteResult } from '../domain/pricing';
 import type { CardSummary, FundingMethod, Recipient } from '../domain/types';
+import { useAuth } from './AuthContext';
 import { useRates } from './RatesContext';
 
 export interface Draft {
@@ -42,6 +43,17 @@ const Ctx = createContext<DraftState | null>(null);
 export function DraftProvider({ children }: { children: ReactNode }) {
   const { rates } = useRates();
   const [draft, setDraft] = useState<Draft>(initial);
+  const { me } = useAuth();
+
+  // A different account (or logging out) must not inherit someone else's recipient or card.
+  const userId = me?.user.id ?? null;
+  const lastUser = useRef(userId);
+  useEffect(() => {
+    if (lastUser.current !== null && lastUser.current !== userId) {
+      setDraft((d) => ({ ...d, recipient: undefined, card: undefined, bankName: undefined, purpose: '' }));
+    }
+    lastUser.current = userId;
+  }, [userId]);
 
   const update = (patch: Partial<Draft>) =>
     setDraft((d) => {

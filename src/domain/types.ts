@@ -164,3 +164,58 @@ export interface Transfer {
   /** Status history, oldest first (provided by the API). */
   events?: TransferEvent[];
 }
+
+/* ------------------------------------------------------------------ */
+/* Accounts & KYC                                                      */
+/* ------------------------------------------------------------------ */
+
+export interface AccountUser {
+  id: string;
+  email: string;
+  fullName: string;
+  createdAt: string;
+}
+
+export type KycStatus = 'not_started' | 'pending' | 'approved' | 'rejected' | 'needs_info';
+
+export type IdDocumentType = 'passport' | 'national_id' | 'driving_licence';
+
+/** What the customer submits for identity verification. */
+export interface KycSubmission {
+  firstName: string;
+  lastName: string;
+  /** YYYY-MM-DD */
+  dateOfBirth: string;
+  nationality: string;
+  countryOfResidence: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  postalCode: string;
+  phone: string;
+  occupation: string;
+  sourceOfFunds: string;
+  documentType: IdDocumentType;
+  documentNumber: string;
+  documentCountry: string;
+  /** YYYY-MM-DD */
+  documentExpiry: string;
+}
+
+/** What the API returns about a customer's verification (no full document number). */
+export interface KycState {
+  status: KycStatus;
+  reason?: string;
+  submittedAt?: string;
+  reviewedAt?: string;
+  firstName?: string;
+  lastName?: string;
+  countryOfResidence?: string;
+  documentType?: IdDocumentType;
+  documentLast4?: string;
+}
+
+export interface Me {
+  user: AccountUser;
+  kyc: KycState;
+}

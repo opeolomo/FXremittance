@@ -53,15 +53,19 @@ In the Render Dashboard: **New → Blueprint**, select this repository and branc
 | `DATABASE_URL` | — (embedded PGlite) | Postgres connection string. TLS follows its `sslmode` |
 | `DATABASE_SSL` | `false` | Force TLS for providers whose URL lacks `sslmode` |
 | `SIMULATE_PROCESSING` | `true` | Sandbox processor that advances transfers |
+| `KYC_PROVIDER` | `sandbox` | Any other value turns off the sandbox's automatic KYC decisions |
 | `PORT` | `8080` | Set by Render automatically |
 
 ## API (v1)
 
-All `/api/v1` endpoints except `rates` need an `X-Customer-Id` header (see *Identity* below). Errors have the shape `{"error": {"code", "message", "details?"}}`.
+All `/api/v1` endpoints except `rates`, `auth/signup` and `auth/login` need a logged-in session (an HttpOnly `fxr_session` cookie set by signup or login). Sending money also needs an approved identity verification. Errors have the shape `{"error": {"code", "message", "details?"}}`.
 
 | Method & path | Purpose |
 |---|---|
 | `GET /api/health` | Liveness check; also checks the database |
+| `POST /api/v1/auth/signup`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout` | Accounts. Signup/login set the session cookie |
+| `GET /api/v1/me` | The logged-in user and their verification status |
+| `GET /api/v1/kyc`, `POST /api/v1/kyc` | Verification status; submit personal details, address and ID document |
 | `GET /api/v1/rates` | Current mid-market snapshot (units per USD), source and timestamp |
 | `POST /api/v1/quotes` | Price and lock a quote: `{sendCurrency, receiveCountry, payoutMethodId, amount, fixedSide, funding}` → valid for 10 minutes |
 | `GET /api/v1/quotes/:id` | Fetch a quote |
@@ -128,7 +132,8 @@ Rates are cached for 10 minutes. If every provider fails, the app uses stale liv
 
 ## Not production-ready yet
 
-- **Identity:** the browser creates a random customer id and sends it as `X-Customer-Id`. This is a placeholder that only separates one browser's data from another's. Replace it with real authentication (login, sessions, KYC) before handling real customers or money.
+- **Accounts:** email and password, hashed with scrypt. Sessions are random tokens in an HttpOnly, SameSite=Lax cookie (only a hash is stored); they expire after 7 days, or 12 hours idle. Accounts lock for 15 minutes after 5 wrong passwords, and cross-site state-changing requests are refused. Still missing: email verification, password reset, and two-factor login, which need an email/SMS provider.
+- **KYC:** customers submit personal details, address, occupation, source of funds and an ID document. Transfers are refused until the check is approved. Only the last 4 characters of the document number are stored. Checks currently go to a **sandbox** provider that decides automatically: last name `Reject` → rejected, `Resubmit` → asked to resubmit, `Review` → stays in review, anything else → approved. To go live, implement `KycProvider` (`server/src/kyc.ts`) for a real provider (document + selfie + sanctions/PEP screening), feed its webhook into `applyKycDecision()`, and set `KYC_PROVIDER` to stop the sandbox.
 - **Money movement:** the simulator stands in for pay-in (card acquirer or open banking), FX execution and payout partners. Connect each one through `PaymentGateway` (UI) and `transitionTransfer()` (server), then set `SIMULATE_PROCESSING=false`.
 - **Card entry** is a format check only. Production must use a PCI-compliant hosted card field or tokenization; the raw card number must never reach this app.
 - **Not built yet:** sanctions/PEP screening, transaction monitoring, recipient name checks, limits per customer, audit logging, and admin/back-office tools.

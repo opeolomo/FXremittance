@@ -11,6 +11,7 @@ import { cardBrand, isValidExpiry, isValidLuhn, maskTail, primaryIdentifier, val
 import { gateway } from '../services/payments';
 import { recipientStore } from '../services/recipients';
 import { useRates } from '../state/RatesContext';
+import { useSendReadiness } from '../state/AuthContext';
 import { useDraft } from '../state/DraftContext';
 
 const STEPS = ['Amount', 'Recipient', 'Payment', 'Review'] as const;
@@ -545,6 +546,8 @@ export function SendPage() {
   const [step, setStep] = useState(0);
   const { draft, quote } = useDraft();
   const { rates } = useRates();
+  const readiness = useSendReadiness();
+  const navigate = useNavigate();
   const [locked, setLocked] = useState<Quote>();
   const [locking, setLocking] = useState(false);
   const [lockError, setLockError] = useState<string>();
@@ -579,6 +582,10 @@ export function SendPage() {
   };
 
   const go = (s: number) => {
+    // With accounts on, customers log in and verify before entering recipient details.
+    // The draft lives in context, so their amount is still here when they come back.
+    if (s > 0 && readiness === 'login') return navigate('/login?next=/send');
+    if (s > 0 && readiness === 'verify') return navigate('/verify?next=/send');
     if (s === 3) return void lockAndReview();
     setStep(s);
   };

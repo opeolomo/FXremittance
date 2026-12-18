@@ -2,6 +2,8 @@ import { resolve } from 'node:path';
 import { buildApp } from './app';
 import { migrate, pgliteDb, postgresDb, type Db } from './db';
 import { RateService } from './rates';
+import { purgeExpiredSessions } from './auth';
+import { runKycSandboxTick } from './kyc';
 import { startSimulator } from './simulator';
 
 async function main() {
@@ -21,8 +23,18 @@ async function main() {
 
   const stopSimulator = process.env.SIMULATE_PROCESSING === 'false' ? () => {} : startSimulator(db, app.log);
 
+  // Sandbox KYC decisions (stand-in for provider webhooks) and session housekeeping.
+  const timers = [
+    ...(process.env.KYC_PROVIDER && process.env.KYC_PROVIDER !== 'sandbox'
+      ? []
+      : [setInterval(() => runKycSandboxTick(db).catch((err) => app.log.error(err, 'kyc sandbox tick failed')), 3000)]),
+    setInterval(() => purgeExpiredSessions(db).catch((err) => app.log.error(err, 'session purge failed')), 3_600_000),
+  ];
+  timers.forEach((t) => t.unref());
+
   const shutdown = async () => {
     stopSimulator();
+    timers.forEach(clearInterval);
     await app.close();
     await db.close();
     process.exit(0);

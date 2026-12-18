@@ -9,11 +9,17 @@ import { RatesPage } from './pages/RatesPage';
 import { TransfersPage } from './pages/TransfersPage';
 import { TransferDetailPage } from './pages/TransferDetailPage';
 import { RecipientsPage } from './pages/RecipientsPage';
+import { AuthPage } from './pages/AuthPage';
+import { VerifyPage } from './pages/VerifyPage';
+import { AccountPage } from './pages/AccountPage';
+import { RequireAuth } from './components/RequireAuth';
+import { AuthProvider } from './state/AuthContext';
 import { RatesProvider } from './state/RatesContext';
 import { DraftProvider } from './state/DraftContext';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <AuthProvider>
     <RatesProvider>
       <DraftProvider>
         {/* HashRouter keeps the prototype deployable to any static host without rewrites. */}
@@ -23,14 +29,19 @@ createRoot(document.getElementById('root')!).render(
               <Route index element={<HomePage />} />
               <Route path="send" element={<SendPage />} />
               <Route path="rates" element={<RatesPage />} />
-              <Route path="transfers" element={<TransfersPage />} />
-              <Route path="transfers/:id" element={<TransferDetailPage />} />
-              <Route path="recipients" element={<RecipientsPage />} />
+              <Route path="transfers" element={<RequireAuth><TransfersPage /></RequireAuth>} />
+              <Route path="transfers/:id" element={<RequireAuth><TransferDetailPage /></RequireAuth>} />
+              <Route path="recipients" element={<RequireAuth><RecipientsPage /></RequireAuth>} />
+              <Route path="login" element={<AuthPage mode="login" />} />
+              <Route path="signup" element={<AuthPage mode="signup" />} />
+              <Route path="verify" element={<RequireAuth><VerifyPage /></RequireAuth>} />
+              <Route path="account" element={<RequireAuth><AccountPage /></RequireAuth>} />
               <Route path="*" element={<HomePage />} />
             </Route>
           </Routes>
         </HashRouter>
       </DraftProvider>
     </RatesProvider>
+    </AuthProvider>
   </StrictMode>,
 );

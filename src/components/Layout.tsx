@@ -1,5 +1,7 @@
 import { NavLink, Outlet, Link } from 'react-router-dom';
 import { API_ENABLED } from '../services/api';
+import { initials } from '../pages/AccountPage';
+import { useAuth } from '../state/AuthContext';
 import { useRates } from '../state/RatesContext';
 import { ChartIcon, ListIcon, SendIcon, UsersIcon } from './icons';
 
@@ -42,6 +44,28 @@ function RatesBadge() {
   );
 }
 
+function AccountButton() {
+  const { enabled, me, loading } = useAuth();
+  if (!enabled || loading) return null;
+  if (!me)
+    return (
+      <Link to="/login" className="btn-secondary px-3.5 py-2">
+        Log in
+      </Link>
+    );
+  const needsKyc = me.kyc.status !== 'approved';
+  return (
+    <Link
+      to="/account"
+      aria-label={`Account: ${me.user.fullName}${needsKyc ? ' (verification needed)' : ''}`}
+      className="relative flex size-9 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-900 hover:bg-brand-200"
+    >
+      {initials(me.user.fullName)}
+      {needsKyc && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-amber-500 ring-2 ring-white" />}
+    </Link>
+  );
+}
+
 export function Layout() {
   return (
     <div className="flex min-h-dvh flex-col">
@@ -68,9 +92,7 @@ export function Layout() {
           </nav>
           <div className="flex items-center gap-3">
             <RatesBadge />
-            <span className="hidden size-9 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-900 sm:flex">
-              DU
-            </span>
+            <AccountButton />
           </div>
         </div>
       </header>
