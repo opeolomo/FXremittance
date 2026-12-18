@@ -13,6 +13,16 @@ npm test           # unit tests: pricing, validators, reference data
 npm run build      # type-check and production build in dist/
 ```
 
+## Deploy to Render
+
+`render.yaml` is a [Render Blueprint](https://render.com/docs/blueprint-spec) that deploys the app as a static site:
+
+- build: `npm ci && npm run build` on Node 22; publishes `./dist`
+- long-term caching for hashed assets, `no-cache` for `index.html`
+- security headers, including a Content-Security-Policy that only allows the FX rate feeds and the flag CDN. If you add a rate provider, add its host to `connect-src`.
+
+In the Render Dashboard: **New → Blueprint**, connect this repository, choose the branch, and click **Apply**. Render rebuilds on every push to that branch. No environment secrets are needed. The app uses hash routes (`/#/send`), so no rewrite rules are required.
+
 ## Coverage (26 currencies, 30 countries)
 
 | Region | Destinations |
