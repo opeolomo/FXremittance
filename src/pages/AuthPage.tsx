@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { TextField } from '../components/Field';
 import { Logo } from '../components/Layout';
-import { ShieldIcon } from '../components/icons';
+import { BoltIcon, EyeIcon, LockIcon, ShieldIcon } from '../components/icons';
 import { useAuth } from '../state/AuthContext';
 
 /** Only allow in-app redirect targets. */
@@ -44,13 +44,35 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
 
   const other = mode === 'login' ? 'signup' : 'login';
   return (
-    <div className="mx-auto flex max-w-md flex-col px-4 py-10 sm:py-16">
+    <div className="mx-auto grid max-w-5xl items-center gap-10 px-4 py-8 sm:px-6 sm:py-14 lg:grid-cols-2 lg:gap-16">
+      <aside className="hero relative hidden overflow-hidden rounded-[2rem] p-10 lg:block">
+        <p className="eyebrow text-brand-200">FXRemit</p>
+        <h2 className="mt-3 text-3xl leading-tight font-extrabold tracking-tight">Money that moves as fast as you do.</h2>
+        <ul className="mt-8 space-y-5">
+          {[
+            { icon: EyeIcon, title: 'Real rates, every fee upfront', body: 'Mid-market rate plus a small, visible margin.' },
+            { icon: BoltIcon, title: 'Fast payouts', body: 'Bank, mobile wallet or alias in 30 countries.' },
+            { icon: LockIcon, title: 'Your account, protected', body: 'Verified identity, hashed passwords, secure sessions.' },
+          ].map(({ icon: Icon, title, body }) => (
+            <li key={title} className="flex gap-4">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-brand-200 ring-1 ring-white/15">
+                <Icon className="size-[22px]" />
+              </span>
+              <span>
+                <span className="block font-semibold">{title}</span>
+                <span className="block text-sm text-brand-100/75">{body}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </aside>
+      <div className="mx-auto w-full max-w-md">
       <div className="card p-6 sm:p-8">
         <div className="mb-6 flex justify-center">
           <Logo />
         </div>
-        <h1 className="text-center text-xl font-semibold">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
-        <p className="mt-1 text-center text-sm text-slate-500">
+        <h1 className="text-center text-2xl font-bold tracking-tight">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
+        <p className="mt-1 text-center text-sm text-muted">
           {mode === 'login' ? 'Log in to send money and track your transfers.' : 'It takes a few minutes, including identity verification.'}
         </p>
 
@@ -79,7 +101,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             error={fieldErrors.password}
           />
           {error && (
-            <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            <p role="alert" className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
               {error}
             </p>
           )}
@@ -88,16 +110,17 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-600">
+        <p className="mt-6 text-center text-sm text-fg-2">
           {mode === 'login' ? 'New to FXRemit?' : 'Already have an account?'}{' '}
-          <Link to={`/${other}?next=${encodeURIComponent(next)}`} className="font-semibold text-brand-700 hover:underline">
+          <Link to={`/${other}?next=${encodeURIComponent(next)}`} className="font-semibold text-ink hover:underline">
             {mode === 'login' ? 'Create an account' : 'Log in'}
           </Link>
         </p>
       </div>
-      <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-slate-500">
+      <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-muted">
         <ShieldIcon className="size-4" /> Passwords are hashed; sessions use secure, HttpOnly cookies.
       </p>
+      </div>
     </div>
   );
 }

@@ -39,6 +39,14 @@ Browser (React)  ──/api/v1──►  Node API (Fastify)  ──►  Postgres
 - The UI uses the API when it is built with `VITE_API_URL` (`build:all` sets it to `/api`). Without it, the UI runs as a self-contained demo that stores everything in the browser.
 - In production, one service serves both the API and the built UI on the same origin, so CORS isn't needed.
 
+## Design system
+
+- **Themes:** Light, Dark or System (follows the device), chosen from the sun/moon button in the header or under Account → Appearance. The choice is kept in `localStorage` and applied before first paint by `public/theme-init.js`. It is an external file because the Content-Security-Policy blocks inline scripts.
+- **Tokens:** components use semantic colours (`bg-surface`, `text-muted`, `ring-line`, `bg-primary`, `text-ink`, `bg-ok-soft`…). These are defined once in `src/index.css` and swap together under the `.dark` class, so new screens get dark mode for free. Avoid raw palette classes such as `bg-white` or `text-slate-500`.
+- **Type:** Plus Jakarta Sans (variable), bundled with the app so it is served from our own origin. The Vite config stops fonts being inlined as `data:` URIs, which the CSP would block.
+- **Icons:** `src/components/icons.tsx` is a custom set on a 24px grid: 1.75px rounded strokes plus a duo-tone layer that lights up in the brand colour when an icon is active (pass `on`). Browse them all at `#/icons`.
+- **Layout:** on phones, a bottom tab bar (Home · Rates · **Send** · Activity · Recipients) with a raised Send button. On tablet and desktop, a pill navigation in the header. Motion respects `prefers-reduced-motion`.
+
 ## Deploy to Render
 
 `render.yaml` is a [Render Blueprint](https://render.com/docs/blueprint-spec) that creates:

@@ -3,6 +3,7 @@ import { COUNTRIES, REGIONS } from '../data/countries';
 import { CURRENCY_BY_CODE, CURRENCY_FLAG_COUNTRY, SEND_CURRENCIES } from '../data/currencies';
 import { Flag } from './Flag';
 import { Sheet } from './Sheet';
+import { CheckIcon, ChevronDown, SearchIcon } from './icons';
 
 interface Item {
   key: string;
@@ -32,43 +33,41 @@ function PickerList({
 
   return (
     <div>
-      <div className="sticky top-0 z-10 bg-white px-5 pt-4 pb-3">
+      <div className="sticky top-0 z-10 bg-surface px-5 pt-4 pb-3">
+        <div className="relative">
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-faint" />
         <input
           autoFocus
-          className="input"
+          className="input pl-10"
           placeholder="Search country or currency"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           aria-label="Search"
         />
+        </div>
       </div>
       {groups.map((g) => {
         const rows = filtered.filter((i) => i.group === g);
         if (!rows.length) return null;
         return (
           <section key={g} className="pb-2">
-            <h3 className="px-5 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{g}</h3>
+            <h3 className="eyebrow px-5 py-2">{g}</h3>
             <ul>
               {rows.map((i) => (
                 <li key={i.key}>
                   <button
                     onClick={() => onPick(i.key)}
-                    className={`flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-slate-50 ${
-                      i.key === selected ? 'bg-brand-50' : ''
+                    className={`flex w-full items-center gap-3 px-5 py-3 text-left transition hover:bg-subtle ${
+                      i.key === selected ? 'bg-tint' : ''
                     }`}
                   >
                     <Flag code={i.flag} size={28} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{i.title}</span>
-                      <span className="block truncate text-xs text-slate-500">{i.subtitle}</span>
+                      <span className="block truncate text-sm font-semibold">{i.title}</span>
+                      <span className="block truncate text-xs text-muted">{i.subtitle}</span>
                     </span>
                     {i.key === selected && (
-                      <svg viewBox="0 0 20 20" className="size-5 text-brand-700" fill="currentColor">
-                        <path
-                          fillRule="evenodd"
-                          d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z"
-                        />
-                      </svg>
+                      <CheckIcon className="size-5 text-ink" />
                     )}
                   </button>
                 </li>
@@ -77,7 +76,7 @@ function PickerList({
           </section>
         );
       })}
-      {!filtered.length && <p className="px-5 py-8 text-center text-sm text-slate-500">No matches for “{q}”.</p>}
+      {!filtered.length && <p className="px-5 py-8 text-center text-sm text-muted">No matches for “{q}”.</p>}
     </div>
   );
 }
@@ -92,13 +91,11 @@ function TriggerButton({ flag, label, onClick, ariaLabel }: { flag: string; labe
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className="flex shrink-0 items-center gap-2 rounded-full bg-slate-100 py-1.5 pr-3 pl-1.5 text-sm font-semibold text-slate-900 hover:bg-slate-200"
+      className="flex shrink-0 items-center gap-2 rounded-full bg-surface py-1.5 pr-2.5 pl-1.5 text-sm font-bold text-fg shadow-sm ring-1 ring-line transition hover:ring-line-strong dark:bg-canvas"
     >
       <Flag code={flag} size={26} />
       {label}
-      <svg viewBox="0 0 20 20" className="size-4 text-slate-500" fill="currentColor">
-        <path d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.06l3.71-3.83a.75.75 0 1 1 1.08 1.04l-4.25 4.39a.75.75 0 0 1-1.08 0L5.21 8.27a.75.75 0 0 1 .02-1.06Z" />
-      </svg>
+      <ChevronDown className="size-4 text-muted" />
     </button>
   );
 }

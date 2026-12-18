@@ -12,13 +12,16 @@ import { RecipientsPage } from './pages/RecipientsPage';
 import { AuthPage } from './pages/AuthPage';
 import { VerifyPage } from './pages/VerifyPage';
 import { AccountPage } from './pages/AccountPage';
+import { IconsPage } from './pages/IconsPage';
 import { RequireAuth } from './components/RequireAuth';
 import { AuthProvider } from './state/AuthContext';
 import { RatesProvider } from './state/RatesContext';
 import { DraftProvider } from './state/DraftContext';
+import { ThemeProvider } from './state/ThemeContext';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <ThemeProvider>
     <AuthProvider>
     <RatesProvider>
       <DraftProvider>
@@ -36,6 +39,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="signup" element={<AuthPage mode="signup" />} />
               <Route path="verify" element={<RequireAuth><VerifyPage /></RequireAuth>} />
               <Route path="account" element={<RequireAuth><AccountPage /></RequireAuth>} />
+              <Route path="icons" element={<IconsPage />} />
               <Route path="*" element={<HomePage />} />
             </Route>
           </Routes>
@@ -43,5 +47,6 @@ createRoot(document.getElementById('root')!).render(
       </DraftProvider>
     </RatesProvider>
     </AuthProvider>
+    </ThemeProvider>
   </StrictMode>,
 );

@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { CloseIcon } from './icons';
 
 /** Bottom sheet on mobile, centered dialog on larger screens. */
 export function Sheet({
@@ -28,14 +29,13 @@ export function Sheet({
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal aria-label={title}>
-      <button aria-label="Close" className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <h2 className="text-base font-semibold">{title}</h2>
-          <button onClick={onClose} className="btn-ghost -mr-2 py-2" aria-label="Close">
-            <svg viewBox="0 0 20 20" className="size-5" fill="currentColor">
-              <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-            </svg>
+      <button aria-label="Close" className="absolute inset-0 animate-fade bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative flex max-h-[88dvh] w-full animate-rise flex-col overflow-hidden rounded-t-[28px] bg-surface shadow-2xl ring-1 ring-line sm:max-w-md sm:rounded-3xl">
+        <span aria-hidden className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line-strong sm:hidden" />
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <h2 className="text-base font-bold">{title}</h2>
+          <button onClick={onClose} className="icon-btn -mr-2" aria-label="Close">
+            <CloseIcon className="size-5" />
           </button>
         </div>
         <div className="pb-safe overflow-y-auto">{children}</div>

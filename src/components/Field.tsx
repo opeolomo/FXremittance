@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from 'react';
 import type { FieldDef } from '../domain/types';
+import { AlertIcon } from './icons';
 
 export function TextField({
   id,
@@ -31,7 +32,7 @@ export function TextField({
   return (
     <div>
       <label htmlFor={id} className="field-label">
-        {label} {optional && <span className="font-normal text-slate-400">(optional)</span>}
+        {label} {optional && <span className="font-normal text-faint">(optional)</span>}
       </label>
       <input
         id={id}
@@ -47,11 +48,12 @@ export function TextField({
         aria-describedby={error ? `${id}-err` : hint ? `${id}-hint` : undefined}
       />
       {error ? (
-        <p id={`${id}-err`} className="mt-1 text-xs text-rose-600">
+        <p id={`${id}-err`} className="mt-1.5 flex items-center gap-1 text-xs font-medium text-danger">
+          <AlertIcon className="size-3.5 shrink-0" />
           {error}
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="mt-1 text-xs text-slate-500">
+        <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted">
           {hint}
         </p>
       ) : null}
@@ -97,7 +99,12 @@ export function SelectField({
           </option>
         ))}
       </select>
-      {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
+      {error && (
+        <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-danger">
+          <AlertIcon className="size-3.5 shrink-0" />
+          {error}
+        </p>
+      )}
     </div>
   );
 }

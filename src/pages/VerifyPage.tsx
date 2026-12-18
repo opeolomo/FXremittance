@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { SelectField, TextField } from '../components/Field';
 import { Flag } from '../components/Flag';
-import { CheckIcon, ShieldIcon } from '../components/icons';
+import { AlertIcon, CheckIcon, ClockIcon, ShieldIcon } from '../components/icons';
 import { ALL_COUNTRY_CODES, DOCUMENT_TYPES, OCCUPATIONS, RESIDENCE_COUNTRIES, SOURCES_OF_FUNDS, validateKyc } from '../domain/kyc';
 import type { KycSubmission } from '../domain/types';
 import { useAuth } from '../state/AuthContext';
@@ -22,8 +22,8 @@ const countryOptions = (codes: string[]) =>
 function Section({ title, step, children }: { title: string; step: number; children: ReactNode }) {
   return (
     <section className="card p-5 sm:p-6">
-      <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold">
-        <span className="flex size-6 items-center justify-center rounded-full bg-brand-100 text-xs text-brand-900">{step}</span>
+      <h2 className="mb-5 flex items-center gap-3 font-semibold">
+        <span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-on-primary">{step}</span>
         {title}
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
@@ -118,21 +118,21 @@ function KycForm({ onSubmitted }: { onSubmitted: () => void }) {
         {select('documentCountry', 'Issuing country', everywhere)}
         {text('documentNumber', 'Document number', { autoComplete: 'off' })}
         {text('documentExpiry', 'Expiry date', { type: 'date' })}
-        <p className="flex items-start gap-2 text-xs text-slate-500 sm:col-span-2">
+        <p className="flex items-start gap-2 text-xs text-muted sm:col-span-2">
           <ShieldIcon className="mt-0.5 size-4 shrink-0" />
           With a live verification provider you’ll also photograph your document and take a selfie. We keep only the last 4
           characters of your document number.
         </p>
       </Section>
 
-      <label className="flex items-start gap-2 text-sm text-slate-700">
-        <input type="checkbox" className="mt-0.5 size-4 accent-brand-700" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+      <label className="flex items-start gap-2 text-sm text-fg-2">
+        <input type="checkbox" className="mt-0.5 size-4 accent-brand" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
         I confirm these details are true and consent to FXRemit and its verification partner checking them, including against
         sanctions and fraud databases.
       </label>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
+        <p role="alert" className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
           {error}
         </p>
       )}
@@ -140,7 +140,7 @@ function KycForm({ onSubmitted }: { onSubmitted: () => void }) {
         {busy ? 'Submitting…' : 'Submit for verification'}
       </button>
 
-      <p className="rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-600">
+      <p className="rounded-2xl bg-subtle px-3.5 py-2.5 text-xs text-fg-2">
         <strong>Sandbox:</strong> checks are decided automatically. Use the last name <code>Reject</code>,{' '}
         <code>Resubmit</code> or <code>Review</code> to try other outcomes.
       </p>
@@ -161,19 +161,22 @@ export function VerifyPage() {
       case 'pending':
         return (
           <div className="card p-8 text-center">
-            <span className="mx-auto mb-4 block size-10 animate-spin rounded-full border-4 border-brand-100 border-t-brand-600" />
-            <h1 className="text-xl font-semibold">We’re checking your details</h1>
-            <p className="mt-2 text-sm text-slate-500">This usually takes a few minutes. This page updates automatically.</p>
+            <span className="relative mx-auto mb-5 flex size-16 items-center justify-center rounded-3xl bg-tint text-ink">
+              <span className="absolute inset-0 animate-ping rounded-3xl bg-tint-strong opacity-60" />
+              <ClockIcon className="relative size-8" on />
+            </span>
+            <h1 className="text-xl font-bold tracking-tight">We’re checking your details</h1>
+            <p className="mt-2 text-sm text-muted">This usually takes a few minutes. This page updates automatically.</p>
           </div>
         );
       case 'approved':
         return (
           <div className="card p-8 text-center">
-            <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-              <CheckIcon className="size-6" />
+            <span className="mx-auto mb-5 flex size-16 items-center justify-center rounded-3xl bg-ok-soft text-ok">
+              <CheckIcon className="size-8" />
             </span>
-            <h1 className="text-xl font-semibold">You’re verified</h1>
-            <p className="mt-2 text-sm text-slate-500">
+            <h1 className="text-xl font-bold tracking-tight">You’re verified</h1>
+            <p className="mt-2 text-sm text-muted">
               {kyc.firstName} {kyc.lastName} · {kyc.countryOfResidence && <Flag code={kyc.countryOfResidence} size={16} className="inline" />}{' '}
               {DOCUMENT_TYPES.find((d) => d.value === kyc.documentType)?.label} •••• {kyc.documentLast4}
             </p>
@@ -185,9 +188,12 @@ export function VerifyPage() {
       case 'rejected':
         return (
           <div className="card p-8 text-center">
-            <h1 className="text-xl font-semibold">We couldn’t verify your identity</h1>
-            <p className="mt-2 text-sm text-slate-500">{kyc.reason}</p>
-            <p className="mt-2 text-sm text-slate-500">If you think this is a mistake, please contact support.</p>
+            <span className="mx-auto mb-5 flex size-16 items-center justify-center rounded-3xl bg-danger-soft text-danger">
+              <AlertIcon className="size-8" />
+            </span>
+            <h1 className="text-xl font-bold tracking-tight">We couldn’t verify your identity</h1>
+            <p className="mt-2 text-sm text-muted">{kyc.reason}</p>
+            <p className="mt-2 text-sm text-muted">If you think this is a mistake, please contact support.</p>
           </div>
         );
       default:
@@ -199,12 +205,15 @@ export function VerifyPage() {
     <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6 sm:py-10">
       {status ?? (
         <>
-          <h1 className="text-2xl font-semibold tracking-tight">Verify your identity</h1>
-          <p className="mt-1 mb-6 text-sm text-slate-500">
+          <span className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-tint text-ink">
+            <ShieldIcon className="size-6" on />
+          </span>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Verify your identity</h1>
+          <p className="mt-1 mb-6 text-sm text-muted">
             We’re required by law to confirm who you are before you send money. It takes about 3 minutes.
           </p>
           {kyc.status === 'needs_info' && (
-            <p className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <p className="mb-5 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
               <strong>We need a bit more from you.</strong> {kyc.reason}
             </p>
           )}
@@ -213,7 +222,7 @@ export function VerifyPage() {
       )}
       {kyc.status !== 'approved' && (
         <p className="mt-6 text-center text-sm">
-          <Link to="/" className="text-slate-500 hover:underline">
+          <Link to="/" className="text-muted hover:underline">
             Back to home
           </Link>
         </p>

@@ -6,7 +6,7 @@ import { timeAgo } from '../lib/time';
 import { useDraft } from '../state/DraftContext';
 import { useRates } from '../state/RatesContext';
 import { DestinationPicker, SendCurrencyPicker } from './Pickers';
-import { PayoutKindIcon } from './icons';
+import { PayoutKindIcon, RefreshIcon } from './icons';
 
 function AmountRow({
   id,
@@ -24,8 +24,8 @@ function AmountRow({
   decimals: number;
 }) {
   return (
-    <div className="rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-brand-500">
-      <label htmlFor={id} className="block text-xs font-medium text-slate-500">
+    <div className="rounded-2xl bg-subtle px-4 py-3 ring-1 ring-transparent transition focus-within:bg-surface focus-within:ring-2 focus-within:ring-brand">
+      <label htmlFor={id} className="block text-xs font-medium text-muted">
         {label}
       </label>
       <div className="mt-1 flex items-center gap-3">
@@ -34,7 +34,7 @@ function AmountRow({
           inputMode={decimals ? 'decimal' : 'numeric'}
           autoComplete="off"
           size={1}
-          className="w-full min-w-0 flex-1 bg-transparent text-2xl font-semibold tracking-tight text-slate-900 outline-none sm:text-3xl"
+          className="w-full min-w-0 flex-1 bg-transparent text-[1.75rem] font-bold tracking-tight text-fg tabular-nums outline-none sm:text-3xl"
           value={value}
           onChange={(e) => {
             const v = e.target.value.replace(/[^\d.,]/g, '');
@@ -83,28 +83,28 @@ export function QuoteCalculator({ onContinue, compact = false }: { onContinue?: 
       />
 
       <div className="relative pl-6">
-        <div className="absolute top-0 bottom-0 left-[11px] w-px bg-slate-200" />
+        <div className="absolute top-0 bottom-0 left-[11px] w-px bg-line" />
         <dl className="space-y-1.5 py-1 text-sm">
           <div className="flex items-center justify-between gap-2">
-            <dt className="flex items-center gap-2 text-slate-500">
-              <span className="relative -ml-[19px] size-2 rounded-full bg-slate-300 ring-4 ring-slate-50" />
+            <dt className="flex items-center gap-2 text-muted">
+              <span className="relative -ml-[19px] size-2 rounded-full bg-line-strong ring-4 ring-surface" />
               Fees
             </dt>
-            <dd className="font-medium text-slate-700">{q ? `− ${formatMoney(q.fee, q.sendCurrency)}` : '—'}</dd>
+            <dd className="font-medium text-fg-2">{q ? `− ${formatMoney(q.fee, q.sendCurrency)}` : '—'}</dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="flex items-center gap-2 text-slate-500">
-              <span className="relative -ml-[19px] size-2 rounded-full bg-slate-300 ring-4 ring-slate-50" />
+            <dt className="flex items-center gap-2 text-muted">
+              <span className="relative -ml-[19px] size-2 rounded-full bg-line-strong ring-4 ring-surface" />
               We convert
             </dt>
-            <dd className="font-medium text-slate-700">{q ? formatMoney(q.convertedAmount, q.sendCurrency) : '—'}</dd>
+            <dd className="font-medium text-fg-2">{q ? formatMoney(q.convertedAmount, q.sendCurrency) : '—'}</dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="flex items-center gap-2 text-slate-500">
-              <span className="relative -ml-[19px] size-2 rounded-full bg-brand-500 ring-4 ring-slate-50" />
+            <dt className="flex items-center gap-2 text-muted">
+              <span className="relative -ml-[19px] size-2 rounded-full bg-brand ring-4 ring-surface" />
               Our rate
             </dt>
-            <dd className="font-semibold text-brand-800">
+            <dd className="font-semibold text-ink">
               {q ? `1 ${q.sendCurrency} = ${formatRate(q.customerRate)} ${q.receiveCurrency}` : '—'}
             </dd>
           </div>
@@ -125,17 +125,17 @@ export function QuoteCalculator({ onContinue, compact = false }: { onContinue?: 
 
       {!compact && (
         <div>
-          <p className="mb-2 text-xs font-medium text-slate-500">Receive by</p>
+          <p className="mb-2 text-xs font-semibold text-muted">Receive by</p>
           <div className="flex flex-wrap gap-2">
             {country.payoutMethods.map((m) => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => update({ payoutMethodId: m.id })}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition ${
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition ${
                   m.id === method.id
-                    ? 'bg-brand-900 text-white ring-brand-900'
-                    : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                    ? 'bg-primary text-on-primary ring-primary'
+                    : 'bg-surface text-fg-2 ring-line hover:ring-line-strong'
                 }`}
               >
                 <PayoutKindIcon kind={m.kind} className="size-3.5" />
@@ -146,11 +146,11 @@ export function QuoteCalculator({ onContinue, compact = false }: { onContinue?: 
         </div>
       )}
 
-      {!quote.ok && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{quote.error}</p>}
+      {!quote.ok && <p className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{quote.error}</p>}
 
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span className={`size-1.5 rounded-full ${rates.live ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+          <span className={`size-1.5 rounded-full ${rates.live ? 'bg-ok' : 'bg-warn'}`} />
           {q && (
             <>
               Mid-market {formatRate(q.midRate)} · {(q.marginPct * 100).toFixed(1)}% FX margin
@@ -158,14 +158,15 @@ export function QuoteCalculator({ onContinue, compact = false }: { onContinue?: 
           )}
         </span>
         <span>
-          Arrives: <strong className="font-medium text-slate-700">{method.eta}</strong>
+          Arrives: <strong className="font-medium text-fg-2">{method.eta}</strong>
         </span>
       </div>
-      <p className="flex items-center justify-between text-[11px] text-slate-400">
+      <p className="flex items-center justify-between text-[11px] text-faint">
         <span>
           {rates.live ? 'Live' : 'Indicative'} rate · {rates.source} · {timeAgo(rates.asOf)}
         </span>
-        <button onClick={() => void refresh()} className="font-medium text-brand-700 hover:underline" disabled={loading}>
+        <button onClick={() => void refresh()} className="flex items-center gap-1 font-semibold text-ink hover:underline" disabled={loading}>
+          <RefreshIcon className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
           {loading ? 'Updating…' : 'Refresh'}
         </button>
       </p>

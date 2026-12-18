@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { DynamicField, SelectField, TextField } from '../components/Field';
 import { Flag } from '../components/Flag';
 import { QuoteCalculator } from '../components/QuoteCalculator';
-import { BankIcon, CardIcon, ChevronLeft, PayoutKindIcon, ShieldIcon } from '../components/icons';
+import { ArrowRight, BankIcon, CardIcon, CheckIcon, ChevronLeft, LockIcon, PayoutKindIcon, ShieldIcon } from '../components/icons';
 import { getCountry, getPayoutMethod, PURPOSES } from '../data/countries';
 import { formatMoney, formatRate, PRICING } from '../domain/pricing';
 import type { Quote, Recipient } from '../domain/types';
@@ -18,13 +18,24 @@ const STEPS = ['Amount', 'Recipient', 'Payment', 'Review'] as const;
 
 function Stepper({ step }: { step: number }) {
   return (
-    <ol className="flex items-center gap-2" aria-label="Progress">
+    <ol className="flex items-center" aria-label="Progress">
       {STEPS.map((label, i) => (
-        <li key={label} className="flex flex-1 flex-col gap-1.5">
-          <span className={`h-1 rounded-full ${i <= step ? 'bg-brand-600' : 'bg-slate-200'}`} />
-          <span className={`text-[11px] font-medium sm:text-xs ${i === step ? 'text-brand-800' : 'text-slate-400'}`} aria-current={i === step ? 'step' : undefined}>
-            {label}
+        <li key={label} className={`flex items-center ${i < STEPS.length - 1 ? 'flex-1' : ''}`}>
+          <span className="flex items-center gap-2" aria-current={i === step ? 'step' : undefined}>
+            <span
+              className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${
+                i < step ? 'bg-brand text-on-primary' : i === step ? 'bg-primary text-on-primary ring-4 ring-tint-strong' : 'bg-subtle text-faint ring-1 ring-line'
+              }`}
+            >
+              {i < step ? <CheckIcon className="size-4" /> : i + 1}
+            </span>
+            <span className={`hidden text-sm font-semibold sm:inline ${i === step ? 'text-fg' : i < step ? 'text-fg-2' : 'text-faint'}`}>{label}</span>
           </span>
+          {i < STEPS.length - 1 && (
+            <span className="mx-2 h-0.5 flex-1 overflow-hidden rounded-full bg-line sm:mx-3">
+              <span className={`block h-full rounded-full bg-brand transition-all duration-500 ${i < step ? 'w-full' : 'w-0'}`} />
+            </span>
+          )}
         </li>
       ))}
     </ol>
@@ -42,14 +53,14 @@ function SummaryCard({ quote }: { quote?: Quote }) {
   if (!quote) return null;
   return (
     <aside className="card space-y-3 p-5 text-sm">
-      <h2 className="font-semibold">Transfer summary</h2>
+      <h2 className="eyebrow">Transfer summary</h2>
       <Row label="You send" value={formatMoney(quote.sendAmount, quote.sendCurrency)} strong />
       <Row label="Fees" value={formatMoney(quote.fee, quote.sendCurrency)} />
       <Row label="Rate" value={`1 ${quote.sendCurrency} = ${formatRate(quote.customerRate)} ${quote.receiveCurrency}`} />
-      <div className="border-t border-slate-100 pt-3">
+      <div className="border-t border-line pt-3">
         <Row label="Recipient gets" value={formatMoney(quote.receiveAmount, quote.receiveCurrency)} strong />
       </div>
-      <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+      <div className="flex items-center gap-2 rounded-2xl bg-subtle p-3 text-xs text-fg-2">
         <Flag code={country.code} size={20} />
         <span className="flex-1">
           {draft.recipient?.fullName ?? country.name} · {method?.label}
@@ -63,8 +74,8 @@ function SummaryCard({ quote }: { quote?: Quote }) {
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-slate-500">{label}</span>
-      <span className={`text-right ${strong ? 'text-base font-semibold text-slate-900' : 'font-medium text-slate-700'}`}>{value}</span>
+      <span className="text-muted">{label}</span>
+      <span className={`text-right ${strong ? 'text-base font-semibold text-fg' : 'font-medium text-fg-2'}`}>{value}</span>
     </div>
   );
 }
@@ -120,19 +131,19 @@ function RecipientStep({ onNext }: { onNext: () => void }) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Who are you sending to?</h1>
-        <p className="mt-1 flex items-center gap-2 text-sm text-slate-500">
+        <h1 className="text-2xl font-bold tracking-tight">Who are you sending to?</h1>
+        <p className="mt-1 flex items-center gap-2 text-sm text-muted">
           <Flag code={country.code} size={18} /> Recipient in {country.name} receives {country.currency}
         </p>
       </div>
 
       {saved.length > 0 && (
-        <div className="flex gap-2 rounded-xl bg-slate-100 p-1 text-sm font-medium">
+        <div className="flex gap-1 rounded-2xl bg-subtle p-1 text-sm font-semibold ring-1 ring-line">
           {(['pick', 'new'] as const).map((m) => (
             <button
               key={m}
               onClick={() => setMode(m)}
-              className={`flex-1 rounded-lg py-2 ${mode === m ? 'bg-white shadow-sm' : 'text-slate-500'}`}
+              className={`flex-1 rounded-xl py-2 transition ${mode === m ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg'}`}
             >
               {m === 'pick' ? `Saved (${saved.length})` : 'New recipient'}
             </button>
@@ -151,16 +162,16 @@ function RecipientStep({ onNext }: { onNext: () => void }) {
                 <li key={r.id}>
                   <button
                     onClick={() => pickSaved(r)}
-                    className={`flex w-full items-center gap-3 rounded-2xl p-4 text-left ring-1 ${
-                      active ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-white ring-slate-200 hover:bg-slate-50'
+                    className={`flex w-full items-center gap-3 rounded-2xl p-4 text-left ${
+                      active ? 'choice-on' : 'choice'
                     }`}
                   >
-                    <span className="flex size-10 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-900">
+                    <span className="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-700 text-sm font-bold text-white">
                       {r.fullName.split(' ').map((p) => p[0]).slice(0, 2).join('')}
                     </span>
                     <span className="flex-1">
                       <span className="block text-sm font-medium">{r.fullName}</span>
-                      <span className="block text-xs text-slate-500">
+                      <span className="block text-xs text-muted">
                         {m?.label} · {r.details.provider ?? r.details.bankName ?? ''} {maskTail(firstVal)}
                       </span>
                     </span>
@@ -189,8 +200,8 @@ function RecipientStep({ onNext }: { onNext: () => void }) {
               {country.payoutMethods.map((m) => (
                 <label
                   key={m.id}
-                  className={`flex cursor-pointer items-start gap-3 rounded-2xl p-4 ring-1 ${
-                    m.id === method.id ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-white ring-slate-200 hover:bg-slate-50'
+                  className={`flex cursor-pointer items-start gap-3 rounded-2xl p-4 ${
+                    m.id === method.id ? 'choice-on' : 'choice'
                   }`}
                 >
                   <input
@@ -205,13 +216,13 @@ function RecipientStep({ onNext }: { onNext: () => void }) {
                       setSubmitted(false);
                     }}
                   />
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-brand-800 ring-1 ring-slate-200">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-tint text-ink">
                     <PayoutKindIcon kind={m.kind} />
                   </span>
                   <span>
                     <span className="block text-sm font-semibold">{m.label}</span>
-                    <span className="block text-xs text-slate-500">{m.description}</span>
-                    <span className="mt-1 block text-xs font-medium text-brand-700">{m.eta}</span>
+                    <span className="block text-xs text-muted">{m.description}</span>
+                    <span className="mt-1 block text-xs font-medium text-ink">{m.eta}</span>
                   </span>
                 </label>
               ))}
@@ -242,8 +253,8 @@ function RecipientStep({ onNext }: { onNext: () => void }) {
             ))}
           </div>
           <PurposeSelect error={submitted ? purposeError : undefined} />
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" className="size-4 accent-brand-700" checked={save} onChange={(e) => setSave(e.target.checked)} />
+          <label className="flex items-center gap-2 text-sm text-fg-2">
+            <input type="checkbox" className="size-4 accent-brand" checked={save} onChange={(e) => setSave(e.target.checked)} />
             Save recipient for next time
           </label>
           <button className="btn-primary w-full" onClick={submitNew}>
@@ -321,8 +332,8 @@ function PaymentStep({ onNext, busy }: { onNext: () => void; busy: boolean }) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">How would you like to pay?</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-2xl font-bold tracking-tight">How would you like to pay?</h1>
+        <p className="mt-1 text-sm text-muted">
           You’ll pay {quote.quote ? formatMoney(quote.quote.sendAmount, draft.sendCurrency) : '—'}.
         </p>
       </div>
@@ -337,16 +348,16 @@ function PaymentStep({ onNext, busy }: { onNext: () => void; busy: boolean }) {
           <button
             key={id}
             onClick={() => update({ funding: id })}
-            className={`flex items-start gap-3 rounded-2xl p-4 text-left ring-1 ${
-              draft.funding === id ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-white ring-slate-200 hover:bg-slate-50'
+            className={`flex items-start gap-3 rounded-2xl p-4 text-left ${
+              draft.funding === id ? 'choice-on' : 'choice'
             }`}
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-brand-800 ring-1 ring-slate-200">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-tint text-ink">
               <Icon />
             </span>
             <span>
               <span className="block text-sm font-semibold">{title}</span>
-              <span className="block text-xs text-slate-500">{body}</span>
+              <span className="block text-xs text-muted">{body}</span>
             </span>
           </button>
         ))}
@@ -362,7 +373,7 @@ function PaymentStep({ onNext, busy }: { onNext: () => void; busy: boolean }) {
             options={banks.map((b) => ({ value: b, label: b }))}
             error={submitted ? bankError : undefined}
           />
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             You’ll be redirected to your bank to approve the payment (simulated in this prototype).
           </p>
         </div>
@@ -411,7 +422,7 @@ function PaymentStep({ onNext, busy }: { onNext: () => void; busy: boolean }) {
               error={submitted ? cardErrors.nameOnCard : undefined}
             />
           </div>
-          <p className="col-span-2 flex items-center gap-2 text-xs text-slate-500">
+          <p className="col-span-2 flex items-center gap-2 text-xs text-muted">
             <ShieldIcon className="size-4" /> Card data is never stored — only brand and last 4 digits are kept.
           </p>
         </div>
@@ -481,15 +492,15 @@ function ReviewStep({ locked, relock, relocking }: { locked: Quote; relock: () =
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Review and send</h1>
-          <p className="mt-1 text-sm text-slate-500">Check everything before you confirm.</p>
+          <h1 className="text-2xl font-bold tracking-tight">Review and send</h1>
+          <p className="mt-1 text-sm text-muted">Check everything before you confirm.</p>
         </div>
-        <span className={`pill shrink-0 ${left > 60_000 ? 'bg-brand-50 text-brand-800' : 'bg-amber-50 text-amber-800'}`}>
-          Rate locked · {label}
+        <span className={`pill shrink-0 gap-1.5 py-1 tabular-nums ${left > 60_000 ? 'bg-tint text-ink' : 'bg-warn-soft text-warn'}`}>
+          <LockIcon className="size-3.5" /> <span className="sr-only sm:not-sr-only">Rate locked ·</span> {label}
         </span>
       </div>
 
-      <section className="card divide-y divide-slate-100 text-sm">
+      <section className="card divide-y divide-line overflow-hidden text-sm">
         <div className="space-y-2 p-4">
           <Row label="You send" value={formatMoney(locked.sendAmount, locked.sendCurrency)} strong />
           {locked.feeBreakdown.map((f) => (
@@ -518,12 +529,12 @@ function ReviewStep({ locked, relock, relocking }: { locked: Quote; relock: () =
         </div>
       </section>
 
-      <label className="flex items-start gap-2 text-sm text-slate-700">
-        <input type="checkbox" className="mt-0.5 size-4 accent-brand-700" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+      <label className="flex items-start gap-2 text-sm text-fg-2">
+        <input type="checkbox" className="mt-0.5 size-4 accent-brand" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
         I confirm the recipient details are correct and accept the terms. Transfers to the wrong account may not be recoverable.
       </label>
 
-      {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {error && <p className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
 
       {left === 0 ? (
         <button className="btn-secondary w-full" onClick={relock} disabled={relocking}>
@@ -594,9 +605,9 @@ export function SendPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-8 flex items-center gap-3">
         {step > 0 && (
-          <button className="btn-ghost -ml-3 py-2" onClick={() => setStep(step - 1)} aria-label="Back">
+          <button className="icon-btn -ml-2 shrink-0 ring-1 ring-line" onClick={() => setStep(step - 1)} aria-label="Back">
             <ChevronLeft />
           </button>
         )}
@@ -606,10 +617,10 @@ export function SendPage() {
       </div>
 
       {step > 0 && step < 3 && summaryQuote && (
-        <div className="card mb-5 flex items-center justify-between gap-3 px-4 py-3 text-sm md:hidden">
+        <div className="card mb-5 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm md:hidden">
           <span className="font-semibold">{formatMoney(summaryQuote.sendAmount, summaryQuote.sendCurrency)}</span>
-          <span className="text-slate-400">→</span>
-          <span className="font-semibold text-brand-800">{formatMoney(summaryQuote.receiveAmount, summaryQuote.receiveCurrency)}</span>
+          <ArrowRight className="size-4 text-faint" />
+          <span className="font-semibold text-ink">{formatMoney(summaryQuote.receiveAmount, summaryQuote.receiveCurrency)}</span>
         </div>
       )}
 
@@ -618,17 +629,19 @@ export function SendPage() {
           {step === 0 && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-xl font-semibold">How much are you sending?</h1>
-                <p className="mt-1 text-sm text-slate-500">Enter either amount — we’ll work out the other.</p>
+                <h1 className="text-2xl font-bold tracking-tight">How much are you sending?</h1>
+                <p className="mt-1 text-sm text-muted">Enter either amount — we’ll work out the other.</p>
               </div>
-              <QuoteCalculator onContinue={() => go(1)} />
+              <div className="card p-4 sm:p-6">
+                <QuoteCalculator onContinue={() => go(1)} />
+              </div>
             </div>
           )}
           {step === 1 && <RecipientStep onNext={() => go(2)} />}
           {step === 2 && (
             <>
               <PaymentStep onNext={() => go(3)} busy={locking} />
-              {lockError && <p className="mt-4 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{lockError}</p>}
+              {lockError && <p className="mt-4 rounded-2xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{lockError}</p>}
             </>
           )}
           {step === 3 && locked && draft.recipient && <ReviewStep locked={locked} relock={() => go(3)} relocking={locking} />}
@@ -636,7 +649,7 @@ export function SendPage() {
         <div className="hidden md:block">
           <div className="sticky top-24 space-y-4">
             <SummaryCard quote={summaryQuote} />
-            <p className="flex items-start gap-2 px-1 text-xs text-slate-500">
+            <p className="flex items-start gap-2 px-1 text-xs text-muted">
               <ShieldIcon className="mt-0.5 size-4 shrink-0" />
               Recipient names are checked against the account holder where the payout rail supports it.
             </p>

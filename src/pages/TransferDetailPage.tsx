@@ -42,11 +42,17 @@ export function TransferDetailPage() {
     }
   };
 
-  if (t === undefined) return null;
+  if (t === undefined)
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-10" aria-busy="true">
+        <div className="skeleton mb-4 h-9 w-28" />
+        <div className="skeleton h-64 rounded-3xl" />
+      </div>
+    );
   if (t === null)
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <p className="font-medium">Transfer not found</p>
+        <p className="text-lg font-bold">Transfer not found</p>
         <Link to="/transfers" className="btn-secondary mt-4">
           Back to activity
         </Link>
@@ -62,15 +68,15 @@ export function TransferDetailPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
-      <Link to="/transfers" className="btn-ghost -ml-3 mb-4 py-2 text-sm">
+      <Link to="/transfers" className="btn-ghost -ml-3 mb-4 py-2 text-sm text-muted">
         <ChevronLeft className="size-4" /> Activity
       </Link>
 
       <div className="card overflow-hidden">
-        <div className="bg-brand-900 px-5 py-6 text-white sm:px-8">
+        <div className="hero relative overflow-hidden px-5 py-7 sm:px-8 sm:py-9">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-brand-200">{t.reference}</p>
-            <StatusBadge status={t.status} />
+            <p className="font-mono text-xs tracking-wide text-brand-200">{t.reference}</p>
+            <StatusBadge status={t.status} onHero />
           </div>
           <p className="mt-4 text-sm text-brand-200">
             {t.status === 'paid_out'
@@ -79,7 +85,7 @@ export function TransferDetailPage() {
                 ? `${t.recipient.fullName} was going to receive`
                 : `${t.recipient.fullName} will receive`}
           </p>
-          <p className="text-3xl font-bold tracking-tight sm:text-4xl">
+          <p className="text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl">
             {formatMoney(t.quote.receiveAmount, t.quote.receiveCurrency)}
           </p>
           <p className="mt-2 flex items-center gap-2 text-sm text-brand-100/80">
@@ -87,9 +93,9 @@ export function TransferDetailPage() {
           </p>
         </div>
 
-        <div className="grid gap-8 p-5 sm:grid-cols-2 sm:p-8">
+        <div className="grid gap-10 p-5 sm:grid-cols-2 sm:p-8">
           <section>
-            <h2 className="mb-4 text-sm font-semibold">Tracking</h2>
+            <h2 className="eyebrow mb-5">Tracking</h2>
             <ol className="relative space-y-5">
               {LIFECYCLE.map((s, i) => {
                 const done = i <= currentIdx || (ended && i === 0);
@@ -97,41 +103,41 @@ export function TransferDetailPage() {
                 return (
                   <li key={s.status} className="relative flex gap-3">
                     {i < LIFECYCLE.length - 1 && (
-                      <span className={`absolute top-7 left-[13px] h-[calc(100%-4px)] w-0.5 ${i < currentIdx ? 'bg-brand-600' : 'bg-slate-200'}`} />
+                      <span className={`absolute top-7 left-[13px] h-[calc(100%-4px)] w-0.5 ${i < currentIdx ? 'bg-brand' : 'bg-line'}`} />
                     )}
                     <span
                       className={`relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full ${
-                        done ? 'bg-brand-600 text-white' : active ? 'bg-white ring-2 ring-brand-600' : 'bg-slate-100'
+                        done ? 'bg-brand text-on-primary' : active ? 'bg-surface ring-2 ring-brand' : 'bg-subtle ring-1 ring-line'
                       }`}
                     >
-                      {done ? <CheckIcon className="size-4" /> : active ? <span className="size-2 animate-pulse rounded-full bg-brand-600" /> : null}
+                      {done ? <CheckIcon className="size-4" /> : active ? <span className="size-2 animate-pulse rounded-full bg-brand" /> : null}
                     </span>
                     <div className="pt-0.5">
-                      <p className={`text-sm font-medium ${done ? 'text-slate-900' : 'text-slate-400'}`}>{s.label}</p>
-                      {done && <p className="text-xs text-slate-500">{formatDateTime(eventAt(s.status) ?? t.createdAt)}</p>}
+                      <p className={`text-sm font-medium ${done ? 'text-fg' : 'text-faint'}`}>{s.label}</p>
+                      {done && <p className="text-xs text-muted">{formatDateTime(eventAt(s.status) ?? t.createdAt)}</p>}
                     </div>
                   </li>
                 );
               })}
             </ol>
             {ended && (
-              <p className="mt-5 rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-700">
+              <p className="mt-5 rounded-2xl bg-subtle px-3.5 py-2.5 text-sm text-fg-2">
                 {t.status === 'cancelled' ? 'Cancelled' : 'Failed'}
                 {endEvent && ` · ${formatDateTime(endEvent.at)}`}
                 {endEvent?.note && ` · ${endEvent.note}`}
               </p>
             )}
             {t.status === 'awaiting_funds' && (
-              <button className="btn-secondary mt-5 w-full text-rose-700" onClick={cancel} disabled={cancelling}>
+              <button className="btn-secondary mt-5 w-full text-danger hover:bg-danger-soft" onClick={cancel} disabled={cancelling}>
                 {cancelling ? 'Cancelling…' : 'Cancel transfer'}
               </button>
             )}
-            {error && <p className="mt-3 text-sm text-rose-700">{error}</p>}
-            <p className="mt-4 text-xs text-slate-400">Status progression is simulated in this prototype.</p>
+            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            <p className="mt-4 text-xs text-faint">Status progression is simulated in this prototype.</p>
           </section>
 
           <section className="space-y-2.5 text-sm">
-            <h2 className="mb-4 text-sm font-semibold">Details</h2>
+            <h2 className="eyebrow mb-5">Details</h2>
             <D label="You sent" value={formatMoney(t.quote.sendAmount, t.quote.sendCurrency)} />
             <D label="Fees" value={formatMoney(t.quote.fee, t.quote.sendCurrency)} />
             <D label="Rate" value={`1 ${t.quote.sendCurrency} = ${formatRate(t.quote.customerRate)} ${t.quote.receiveCurrency}`} />
@@ -141,7 +147,7 @@ export function TransferDetailPage() {
               value={t.funding.method === 'card' ? `${t.funding.card?.brand} •••• ${t.funding.card?.last4}` : `Bank · ${t.funding.bankName}`}
             />
             <D label="Reason" value={t.purpose} />
-            <div className="border-t border-slate-100 pt-2.5" />
+            <div className="border-t border-line pt-2.5" />
             {method?.fields.map((f) => (t.recipient.details[f.name] ? <D key={f.name} label={f.label} value={t.recipient.details[f.name]} /> : null))}
           </section>
         </div>
@@ -153,8 +159,8 @@ export function TransferDetailPage() {
 function D({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
-      <span className="text-slate-500">{label}</span>
-      <span className="text-right font-medium break-all">{value}</span>
+      <span className="shrink-0 text-muted">{label}</span>
+      <span className="text-right font-medium break-words [overflow-wrap:anywhere]">{value}</span>
     </div>
   );
 }

@@ -9,7 +9,7 @@ export function Flag({ code, size = 24, className = '' }: { code: string; size?:
     return (
       <span
         aria-hidden
-        className={`inline-flex shrink-0 items-center justify-center rounded-full bg-slate-100 leading-none ${className}`}
+        className={`inline-flex shrink-0 items-center justify-center rounded-full bg-subtle leading-none ${className}`}
         style={{ ...style, fontSize: size * 0.7 }}
       >
         {flagEmoji(code)}
@@ -23,7 +23,7 @@ export function Flag({ code, size = 24, className = '' }: { code: string; size?:
       aria-hidden
       loading="lazy"
       onError={() => setFailed(true)}
-      className={`shrink-0 rounded-full object-cover ring-1 ring-black/5 ${className}`}
+      className={`shrink-0 rounded-full object-cover ring-1 ring-black/5 dark:ring-white/10 ${className}`}
       style={style}
     />
   );
