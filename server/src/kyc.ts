@@ -31,7 +31,7 @@ export const sandboxKycProvider: KycProvider = {
 
 export function sandboxDecision(lastName: string): KycDecision | null {
   const n = lastName.toLowerCase();
-  if (n.includes('reject')) return { status: 'rejected', reason: 'We couldn’t verify your identity.' };
+  if (n.includes('reject')) return { status: 'rejected', reason: 'Your details didn’t match the records we checked.' };
   if (n.includes('resubmit')) return { status: 'needs_info', reason: 'Your document photo was unreadable. Please submit again.' };
   if (n.includes('review')) return null; // stays pending, as if waiting for manual review
   return { status: 'approved' };

@@ -1,4 +1,5 @@
-import { NavLink, Outlet, Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { API_ENABLED } from '../services/api';
 import { initials } from '../pages/AccountPage';
 import { useAuth } from '../state/AuthContext';
@@ -67,6 +68,12 @@ function AccountButton() {
 }
 
 export function Layout() {
+  // Start each page at the top (the router keeps the previous page's scroll position).
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [pathname]);
+
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="bg-amber-100 px-4 py-1.5 text-center text-xs font-medium text-amber-900">

@@ -57,8 +57,9 @@ export function AccountPage() {
       <button
         className="btn-secondary w-full"
         onClick={async () => {
-          await logout();
+          // Leave this protected page first, so the login guard doesn't redirect to "log in, then back to Account".
           navigate('/', { replace: true });
+          await logout();
         }}
       >
         Log out
