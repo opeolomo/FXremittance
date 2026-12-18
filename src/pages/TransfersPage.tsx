@@ -12,7 +12,7 @@ export function TransfersPage() {
   const [items, setItems] = useState<Transfer[]>();
 
   useEffect(() => {
-    const load = () => gateway.listTransfers().then(setItems);
+    const load = () => gateway.listTransfers().then(setItems).catch(() => setItems((cur) => cur ?? []));
     void load();
     const id = setInterval(load, 3000);
     return () => clearInterval(id);

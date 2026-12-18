@@ -7,18 +7,40 @@ import { getCountry, getPayoutMethod } from '../data/countries';
 import { formatMoney, formatRate } from '../domain/pricing';
 import type { Transfer } from '../domain/types';
 import { formatDateTime } from '../lib/time';
-import { MOCK_TIMELINE, gateway } from '../services/payments';
+import { LIFECYCLE } from '../domain/transfers';
+import { gateway } from '../services/payments';
 
 export function TransferDetailPage() {
   const { id } = useParams();
   const [t, setT] = useState<Transfer | null>();
+  const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState<string>();
+  const done = t && ['paid_out', 'failed', 'cancelled'].includes(t.status);
 
   useEffect(() => {
-    const load = () => gateway.getTransfer(id!).then((x) => setT(x ?? null));
+    if (done) return;
+    const load = () =>
+      gateway
+        .getTransfer(id!)
+        .then((x) => setT(x ?? null))
+        .catch(() => {}); // keep showing the last state on a transient error
     void load();
-    const iv = setInterval(load, 1000);
+    const iv = setInterval(load, 2000);
     return () => clearInterval(iv);
-  }, [id]);
+  }, [id, done]);
+
+  const cancel = async () => {
+    if (!confirm('Cancel this transfer?')) return;
+    setCancelling(true);
+    setError(undefined);
+    try {
+      setT(await gateway.cancelTransfer(t!.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not cancel the transfer.');
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   if (t === undefined) return null;
   if (t === null)
@@ -33,7 +55,10 @@ export function TransferDetailPage() {
 
   const country = getCountry(t.recipient.country);
   const method = getPayoutMethod(t.recipient.country, t.recipient.methodId);
-  const currentIdx = MOCK_TIMELINE.findIndex((s) => s.status === t.status);
+  const currentIdx = LIFECYCLE.findIndex((s) => s.status === t.status);
+  const eventAt = (status: string) => t.events?.find((e) => e.status === status)?.at;
+  const ended = t.status === 'cancelled' || t.status === 'failed';
+  const endEvent = t.events?.find((e) => e.status === t.status);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
@@ -48,7 +73,11 @@ export function TransferDetailPage() {
             <StatusBadge status={t.status} />
           </div>
           <p className="mt-4 text-sm text-brand-200">
-            {t.status === 'paid_out' ? `${t.recipient.fullName} received` : `${t.recipient.fullName} will receive`}
+            {t.status === 'paid_out'
+              ? `${t.recipient.fullName} received`
+              : ended
+                ? `${t.recipient.fullName} was going to receive`
+                : `${t.recipient.fullName} will receive`}
           </p>
           <p className="text-3xl font-bold tracking-tight sm:text-4xl">
             {formatMoney(t.quote.receiveAmount, t.quote.receiveCurrency)}
@@ -62,12 +91,12 @@ export function TransferDetailPage() {
           <section>
             <h2 className="mb-4 text-sm font-semibold">Tracking</h2>
             <ol className="relative space-y-5">
-              {MOCK_TIMELINE.map((s, i) => {
-                const done = i <= currentIdx;
-                const active = i === currentIdx + 1;
+              {LIFECYCLE.map((s, i) => {
+                const done = i <= currentIdx || (ended && i === 0);
+                const active = !ended && i === currentIdx + 1;
                 return (
                   <li key={s.status} className="relative flex gap-3">
-                    {i < MOCK_TIMELINE.length - 1 && (
+                    {i < LIFECYCLE.length - 1 && (
                       <span className={`absolute top-7 left-[13px] h-[calc(100%-4px)] w-0.5 ${i < currentIdx ? 'bg-brand-600' : 'bg-slate-200'}`} />
                     )}
                     <span
@@ -79,12 +108,25 @@ export function TransferDetailPage() {
                     </span>
                     <div className="pt-0.5">
                       <p className={`text-sm font-medium ${done ? 'text-slate-900' : 'text-slate-400'}`}>{s.label}</p>
-                      {i === 0 && <p className="text-xs text-slate-500">{formatDateTime(t.createdAt)}</p>}
+                      {done && <p className="text-xs text-slate-500">{formatDateTime(eventAt(s.status) ?? t.createdAt)}</p>}
                     </div>
                   </li>
                 );
               })}
             </ol>
+            {ended && (
+              <p className="mt-5 rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-700">
+                {t.status === 'cancelled' ? 'Cancelled' : 'Failed'}
+                {endEvent && ` · ${formatDateTime(endEvent.at)}`}
+                {endEvent?.note && ` · ${endEvent.note}`}
+              </p>
+            )}
+            {t.status === 'awaiting_funds' && (
+              <button className="btn-secondary mt-5 w-full text-rose-700" onClick={cancel} disabled={cancelling}>
+                {cancelling ? 'Cancelling…' : 'Cancel transfer'}
+              </button>
+            )}
+            {error && <p className="mt-3 text-sm text-rose-700">{error}</p>}
             <p className="mt-4 text-xs text-slate-400">Status progression is simulated in this prototype.</p>
           </section>
 

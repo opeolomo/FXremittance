@@ -98,7 +98,22 @@ export interface RatesSnapshot {
   live: boolean;
 }
 
+export interface QuoteRequest {
+  sendCurrency: string;
+  receiveCountry: string;
+  payoutMethodId: string;
+  amount: number;
+  fixedSide: 'send' | 'receive';
+  funding: FundingMethod;
+}
+
 export interface Quote {
+  /** Server-issued id; present once the quote has been locked by the API. */
+  id?: string;
+  receiveCountry?: string;
+  payoutMethodId?: string;
+  funding?: FundingMethod;
+  fixedSide?: 'send' | 'receive';
   sendCurrency: string;
   receiveCurrency: string;
   /** Amount debited from the customer, including fees. */
@@ -123,7 +138,14 @@ export type TransferStatus =
   | 'funds_received'
   | 'converting'
   | 'paid_out'
-  | 'failed';
+  | 'failed'
+  | 'cancelled';
+
+export interface TransferEvent {
+  status: TransferStatus;
+  at: string;
+  note?: string;
+}
 
 export interface CardSummary {
   brand: string;
@@ -138,6 +160,7 @@ export interface Transfer {
   funding: { method: FundingMethod; card?: CardSummary; bankName?: string };
   purpose: string;
   createdAt: string;
-  /** Mock-only: status is derived from time elapsed until a real gateway is wired. */
   status: TransferStatus;
+  /** Status history, oldest first (provided by the API). */
+  events?: TransferEvent[];
 }

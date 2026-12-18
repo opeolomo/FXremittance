@@ -12,6 +12,8 @@ export interface Draft {
   payoutMethodId: string;
   funding: FundingMethod;
   recipient?: Recipient;
+  /** Save a new recipient for next time when the transfer is created. */
+  saveRecipient: boolean;
   card?: CardSummary;
   bankName?: string;
   purpose: string;
@@ -24,6 +26,7 @@ const initial: Draft = {
   fixedSide: 'send',
   payoutMethodId: getCountry('NG').payoutMethods[0].id,
   funding: 'bank',
+  saveRecipient: true,
   purpose: '',
 };
 

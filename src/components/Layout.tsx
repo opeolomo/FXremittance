@@ -1,4 +1,5 @@
 import { NavLink, Outlet, Link } from 'react-router-dom';
+import { API_ENABLED } from '../services/api';
 import { useRates } from '../state/RatesContext';
 import { ChartIcon, ListIcon, SendIcon, UsersIcon } from './icons';
 
@@ -45,7 +46,9 @@ export function Layout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="bg-amber-100 px-4 py-1.5 text-center text-xs font-medium text-amber-900">
-        Prototype — demo mode. No real money moves and no data leaves your browser except rate lookups.
+        {API_ENABLED
+          ? 'Prototype — sandbox mode. No real money moves; transfers are processed by a simulator.'
+          : 'Prototype — demo mode. No real money moves and no data leaves your browser except rate lookups.'}
       </div>
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">

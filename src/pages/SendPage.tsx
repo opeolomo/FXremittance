@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DynamicField, SelectField, TextField } from '../components/Field';
 import { Flag } from '../components/Flag';
@@ -9,7 +9,8 @@ import { formatMoney, formatRate, PRICING } from '../domain/pricing';
 import type { Quote, Recipient } from '../domain/types';
 import { cardBrand, isValidExpiry, isValidLuhn, maskTail, primaryIdentifier, validateFields } from '../domain/validators';
 import { gateway } from '../services/payments';
-import { listRecipients, saveRecipient } from '../services/recipients';
+import { recipientStore } from '../services/recipients';
+import { useRates } from '../state/RatesContext';
 import { useDraft } from '../state/DraftContext';
 
 const STEPS = ['Amount', 'Recipient', 'Payment', 'Review'] as const;
@@ -74,8 +75,23 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 function RecipientStep({ onNext }: { onNext: () => void }) {
   const { draft, update } = useDraft();
   const country = getCountry(draft.receiveCountry);
-  const saved = useMemo(() => listRecipients().filter((r) => r.country === country.code), [country.code]);
-  const [mode, setMode] = useState<'pick' | 'new'>(saved.length ? 'pick' : 'new');
+  const [saved, setSaved] = useState<Recipient[]>([]);
+  const [mode, setMode] = useState<'pick' | 'new'>('new');
+  useEffect(() => {
+    let live = true;
+    recipientStore
+      .list()
+      .then((all) => {
+        if (!live) return;
+        const mine = all.filter((r) => r.country === country.code);
+        setSaved(mine);
+        if (mine.length) setMode('pick');
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [country.code]);
   const [fullName, setFullName] = useState('');
   const [details, setDetails] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -92,8 +108,9 @@ function RecipientStep({ onNext }: { onNext: () => void }) {
     setSubmitted(true);
     if (Object.keys(errors).length || nameError || purposeError) return;
     const data = { fullName: fullName.trim(), country: country.code, currency: country.currency, methodId: method.id, details };
-    const recipient: Recipient = save ? saveRecipient(data) : { ...data, id: 'tmp', createdAt: new Date().toISOString() };
-    update({ recipient });
+    // Saved together with the transfer, so an abandoned flow leaves nothing behind.
+    const recipient: Recipient = { ...data, id: 'new', createdAt: new Date().toISOString() };
+    update({ recipient, saveRecipient: save });
     onNext();
   };
 
@@ -261,7 +278,7 @@ const DEMO_BANKS: Record<string, string[]> = {
   USD: ['Bank of America', 'Chase', 'Citi', 'Wells Fargo', 'Capital One'],
 };
 
-function PaymentStep({ onNext }: { onNext: () => void }) {
+function PaymentStep({ onNext, busy }: { onNext: () => void; busy: boolean }) {
   const { draft, update, quote } = useDraft();
   const [cardNumber, setCardNumber] = useState('');
   const [expiry, setExpiry] = useState('');
@@ -399,8 +416,8 @@ function PaymentStep({ onNext }: { onNext: () => void }) {
         </div>
       )}
 
-      <button className="btn-primary w-full" onClick={submit} disabled={!quote.ok}>
-        Review transfer
+      <button className="btn-primary w-full" onClick={submit} disabled={!quote.ok || busy}>
+        {busy ? 'Locking your rate…' : 'Review transfer'}
       </button>
     </div>
   );
@@ -422,13 +439,18 @@ function useCountdown(expiresAt?: string) {
   return { left, label: `${mm}:${ss}` };
 }
 
-function ReviewStep({ locked, relock }: { locked: Quote; relock: () => void }) {
+function ReviewStep({ locked, relock, relocking }: { locked: Quote; relock: () => void; relocking: boolean }) {
   const { draft, reset } = useDraft();
   const navigate = useNavigate();
   const { left, label } = useCountdown(locked.expiresAt);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [agree, setAgree] = useState(false);
+  // One key per locked quote: retrying after a network error can't create a second transfer.
+  const idempotencyKey = useRef('');
+  if (!idempotencyKey.current || !idempotencyKey.current.endsWith(locked.id ?? '')) {
+    idempotencyKey.current = `${crypto.randomUUID()}_${locked.id ?? ''}`.slice(0, 64);
+  }
   const recipient = draft.recipient!;
   const method = getPayoutMethod(recipient.country, recipient.methodId);
   const country = getCountry(recipient.country);
@@ -440,13 +462,16 @@ function ReviewStep({ locked, relock }: { locked: Quote; relock: () => void }) {
       const t = await gateway.createTransfer({
         quote: locked,
         recipient,
+        saveRecipient: draft.saveRecipient,
+        idempotencyKey: idempotencyKey.current,
         purpose: draft.purpose,
         funding: { method: draft.funding, card: draft.card, bankName: draft.bankName },
       });
       reset();
       navigate(`/transfers/${t.id}`, { replace: true });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong');
+      const err = e as Error & { code?: string; details?: { message: string }[] };
+      setError([err.message ?? 'Something went wrong', ...(err.details?.map((d) => d.message) ?? [])].join(' '));
       setBusy(false);
     }
   };
@@ -500,8 +525,8 @@ function ReviewStep({ locked, relock }: { locked: Quote; relock: () => void }) {
       {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
       {left === 0 ? (
-        <button className="btn-secondary w-full" onClick={relock}>
-          Rate expired — get a new rate
+        <button className="btn-secondary w-full" onClick={relock} disabled={relocking}>
+          {relocking ? 'Getting a new rate…' : 'Rate expired — get a new rate'}
         </button>
       ) : (
         <button className="btn-primary w-full py-3.5 text-base" disabled={!agree || busy} onClick={confirm}>
@@ -519,14 +544,42 @@ function ReviewStep({ locked, relock }: { locked: Quote; relock: () => void }) {
 export function SendPage() {
   const [step, setStep] = useState(0);
   const { draft, quote } = useDraft();
+  const { rates } = useRates();
   const [locked, setLocked] = useState<Quote>();
+  const [locking, setLocking] = useState(false);
+  const [lockError, setLockError] = useState<string>();
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [step]);
 
+  /** Asks the server to price and lock the quote before showing the review step. */
+  const lockAndReview = async () => {
+    setLocking(true);
+    setLockError(undefined);
+    try {
+      const q = await gateway.lockQuote(
+        {
+          sendCurrency: draft.sendCurrency,
+          receiveCountry: draft.receiveCountry,
+          payoutMethodId: draft.payoutMethodId,
+          amount: Number(draft.amount.replace(/,/g, '')),
+          fixedSide: draft.fixedSide,
+          funding: draft.funding,
+        },
+        rates,
+      );
+      setLocked(q);
+      setStep(3);
+    } catch (e) {
+      setLockError(e instanceof Error ? e.message : 'Could not get a rate. Please try again.');
+    } finally {
+      setLocking(false);
+    }
+  };
+
   const go = (s: number) => {
-    if (s === 3) setLocked(quote.quote);
+    if (s === 3) return void lockAndReview();
     setStep(s);
   };
 
@@ -565,8 +618,13 @@ export function SendPage() {
             </div>
           )}
           {step === 1 && <RecipientStep onNext={() => go(2)} />}
-          {step === 2 && <PaymentStep onNext={() => go(3)} />}
-          {step === 3 && locked && draft.recipient && <ReviewStep locked={locked} relock={() => go(3)} />}
+          {step === 2 && (
+            <>
+              <PaymentStep onNext={() => go(3)} busy={locking} />
+              {lockError && <p className="mt-4 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{lockError}</p>}
+            </>
+          )}
+          {step === 3 && locked && draft.recipient && <ReviewStep locked={locked} relock={() => go(3)} relocking={locking} />}
         </div>
         <div className="hidden md:block">
           <div className="sticky top-24 space-y-4">

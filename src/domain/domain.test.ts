@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COUNTRIES } from '../data/countries';
 import { CURRENCIES } from '../data/currencies';
-import { FALLBACK_RATES } from '../services/rates';
+import { FALLBACK_RATES } from '../services/rateProviders';
 import { buildQuote, midRate, PRICING } from './pricing';
 import { isValidAbaRouting, isValidClabe, isValidExpiry, isValidIban, isValidLuhn, validateField } from './validators';
 

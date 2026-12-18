@@ -6,6 +6,7 @@ const MAP: Record<TransferStatus, { label: string; cls: string }> = {
   converting: { label: 'Converting', cls: 'bg-indigo-50 text-indigo-800' },
   paid_out: { label: 'Completed', cls: 'bg-emerald-50 text-emerald-800' },
   failed: { label: 'Failed', cls: 'bg-rose-50 text-rose-800' },
+  cancelled: { label: 'Cancelled', cls: 'bg-slate-100 text-slate-600' },
 };
 
 export function StatusBadge({ status }: { status: TransferStatus }) {

@@ -1,27 +1,101 @@
 # FXRemit — cross-border payments prototype
 
-Responsive web front end for sending money across currencies. The sender pays from a **bank account or card**. The beneficiary gets paid to a **bank account, mobile wallet or payment alias** (Pix, UPI, PayNow, Zelle, Interac, FPS, Swish, M-Pesa and others).
+Responsive web app and API for sending money across currencies. The sender pays from a **bank account or card**. The beneficiary gets paid to a **bank account, mobile wallet or payment alias** (Pix, UPI, PayNow, Zelle, Interac, FPS, Swish, M-Pesa and others).
 
-This is the MVP UI. FX uses publicly quoted mid-market rates. Payments, KYC and payouts are mocked behind interfaces so real systems can be connected later.
+This is the MVP. FX uses publicly quoted mid-market rates. The API prices and locks quotes, stores recipients and transfers in Postgres, and tracks transfer status. Payments, KYC and payouts are simulated behind interfaces so real providers can be connected later.
 
-## Run
+## Run locally
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
-npm test           # unit tests: pricing, validators, reference data
-npm run build      # type-check and production build in dist/
+npm run dev            # UI only, browser demo mode (no backend) → http://localhost:5173
 ```
+
+With the backend (two terminals):
+
+```bash
+npm run dev:api        # API on :8080, embedded Postgres in .data/ — nothing to install
+npm run dev:web        # UI on :5173, proxies /api to :8080
+```
+
+Production-style run: `npm run build:all && npm start`, then open http://localhost:8080. Set `DATABASE_URL` to use a real Postgres.
+
+```bash
+npm test               # 32 tests: pricing, validators, API (runs on embedded Postgres)
+TEST_DATABASE_URL=postgres://… npm test   # API tests against a real Postgres (drops its public schema!)
+npm run typecheck      # UI + server
+```
+
+## Architecture
+
+```
+Browser (React)  ──/api/v1──►  Node API (Fastify)  ──►  Postgres
+                                    │
+                                    ├─ RateService: public FX feeds, 10-min cache
+                                    └─ Simulator: moves transfers through their lifecycle
+```
+
+- `src/domain` and `src/data` are shared by the UI and the server, so a quote priced on the server matches the preview the customer sees.
+- The UI uses the API when it is built with `VITE_API_URL` (`build:all` sets it to `/api`). Without it, the UI runs as a self-contained demo that stores everything in the browser.
+- In production, one service serves both the API and the built UI on the same origin, so CORS isn't needed.
 
 ## Deploy to Render
 
-`render.yaml` is a [Render Blueprint](https://render.com/docs/blueprint-spec) that deploys the app as a static site:
+`render.yaml` is a [Render Blueprint](https://render.com/docs/blueprint-spec) that creates:
 
-- build: `npm ci && npm run build` on Node 22; publishes `./dist`
-- long-term caching for hashed assets, `no-cache` for `index.html`
-- security headers, including a Content-Security-Policy that only allows the FX rate feeds and the flag CDN. If you add a rate provider, add its host to `connect-src`.
+- **fxremit-app** — a Node web service. It runs `npm ci && npm run build:all`, then `npm start`, with a health check on `/api/health`.
+- **fxremit-db** — a managed Postgres database. Its connection string is passed to the app as `DATABASE_URL`. Migrations run automatically on startup.
 
-In the Render Dashboard: **New → Blueprint**, connect this repository, choose the branch, and click **Apply**. Render rebuilds on every push to that branch. No environment secrets are needed. The app uses hash routes (`/#/send`), so no rewrite rules are required.
+In the Render Dashboard: **New → Blueprint**, select this repository and branch, then click **Apply**. Both use the free plan. Free web services sleep after about 15 minutes idle; the first request after that takes roughly a minute. Free Postgres databases expire after 30 days. Upgrade both plans before real use.
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | — (embedded PGlite) | Postgres connection string. TLS follows its `sslmode` |
+| `DATABASE_SSL` | `false` | Force TLS for providers whose URL lacks `sslmode` |
+| `SIMULATE_PROCESSING` | `true` | Sandbox processor that advances transfers |
+| `PORT` | `8080` | Set by Render automatically |
+
+## API (v1)
+
+All `/api/v1` endpoints except `rates` need an `X-Customer-Id` header (see *Identity* below). Errors have the shape `{"error": {"code", "message", "details?"}}`.
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/health` | Liveness check; also checks the database |
+| `GET /api/v1/rates` | Current mid-market snapshot (units per USD), source and timestamp |
+| `POST /api/v1/quotes` | Price and lock a quote: `{sendCurrency, receiveCountry, payoutMethodId, amount, fixedSide, funding}` → valid for 10 minutes |
+| `GET /api/v1/quotes/:id` | Fetch a quote |
+| `GET / POST /api/v1/recipients`, `DELETE /api/v1/recipients/:id` | Saved recipients. Details are validated per payout method (IBAN, CLABE, NUBAN, UPI, …) |
+| `POST /api/v1/transfers` | Create a transfer from a quote. Requires an `Idempotency-Key` header. Body: `{quoteId, recipientId \| recipient{…, save?}, funding, purpose}` |
+| `GET /api/v1/transfers`, `GET /api/v1/transfers/:id` | List transfers, or fetch one with its status history (`events`) |
+| `POST /api/v1/transfers/:id/cancel` | Cancel a transfer that is still awaiting funds |
+
+Guarantees:
+
+- **Quotes** are single-use and expire after 10 minutes.
+- **Transfer creation** is a single database transaction: it locks the quote and checks owner, expiry, unused, funding method, recipient country and payout method.
+- **Retries** with the same `Idempotency-Key` return the original transfer (`Idempotent-Replayed: true`) instead of creating a second one, including when two identical requests race.
+- **Status** follows a state machine (`src/domain/transfers.ts`): `awaiting_funds → funds_received → converting → paid_out`, with `cancelled` or `failed` as exits. Every change goes through `transitionTransfer()` and is recorded in `transfer_events`. Real provider webhooks should call the same function.
+- **Card data** is limited to brand and last 4 digits. The API rejects any other card fields.
+
+Rate limits: 300 requests per minute per IP.
+
+## Code layout
+
+```
+src/
+  data/        reference data: currencies, countries, payout methods and their fields
+  domain/      pricing (quote engine), validators, transfer state machine, shared types
+  services/    api.ts (HTTP client), payments.ts / recipients.ts (API or browser mock),
+               rateProviders.ts (public FX feeds, shared with server), rates.ts (browser)
+  state/, pages/, components/   React UI
+server/src/
+  app.ts       routes, request validation (zod), security headers, static UI
+  db.ts        Postgres / PGlite adapter + migrations
+  repo.ts      data access, transactional transfer creation, status transitions
+  rates.ts     server-side rate cache    simulator.ts   sandbox lifecycle processor
+  index.ts     entry point               api.test.ts    API tests
+```
 
 ## Coverage (26 currencies, 30 countries)
 
@@ -34,23 +108,9 @@ In the Render Dashboard: **New → Blueprint**, connect this repository, choose 
 
 Each country lists its payout methods: a bank account, a mobile wallet, an alias, or a mix. Each method has its own fields and validation (IBAN mod-97, ABA checksum, CLABE checksum, sort code, IFSC, NUBAN, UPI, phone numbers and others). Currencies marked `canSend` can be used to fund a transfer.
 
-## Structure
-
-```
-src/
-  data/        currencies.ts, countries.ts   reference data: corridors, payout methods, fields
-  domain/      pricing.ts                    quote engine: margin, fees, limits, rounding
-               validators.ts                 account, alias and card validation
-  services/    rates.ts                      public FX providers + cache + offline fallback
-               payments.ts                   PaymentGateway interface + mock implementation
-               recipients.ts, storage.ts     localStorage persistence (replace with an API)
-  state/       RatesContext, DraftContext    live rates and the in-progress transfer
-  pages/       Home, Send (4-step flow), Rates, Activity, Transfer detail, Recipients
-```
-
 ## FX rates
 
-`services/rates.ts` tries these providers in order and uses the first one that returns every supported currency:
+`services/rateProviders.ts` (used by the server, and by the browser in demo mode) tries these providers in order and uses the first one that returns every supported currency:
 
 1. ExchangeRate-API open access (`open.er-api.com`)
 2. fawazahmed0 Exchange API on jsDelivr
@@ -66,9 +126,9 @@ Rates are cached for 10 minutes. If every provider fails, the app uses stale liv
 - Limits: $5 – $10,000 equivalent per transfer. Quotes are locked for 10 minutes at review
 - The sender can fix either side: what they send or what the recipient gets. A fixed receive amount is grossed up and rounded so the recipient is never short
 
-## What's mocked (integration points)
+## Not production-ready yet
 
-- **`PaymentGateway`** (`services/payments.ts`): transfer creation, plus a status timeline simulated from elapsed time. Replace it with the pay-in (card acquirer or open banking), FX execution and payout-rail integrations.
-- **Card entry:** Luhn and expiry checks only. Only the card brand and last 4 digits are kept. Production must use a PCI-compliant hosted field or tokenization (for example an acquirer's drop-in UI) and must never handle the raw PAN.
-- **Recipients and transfers:** stored in `localStorage`.
-- Not built yet: auth, KYC/KYB, sanctions screening, and name/account verification.
+- **Identity:** the browser creates a random customer id and sends it as `X-Customer-Id`. This is a placeholder that only separates one browser's data from another's. Replace it with real authentication (login, sessions, KYC) before handling real customers or money.
+- **Money movement:** the simulator stands in for pay-in (card acquirer or open banking), FX execution and payout partners. Connect each one through `PaymentGateway` (UI) and `transitionTransfer()` (server), then set `SIMULATE_PROCESSING=false`.
+- **Card entry** is a format check only. Production must use a PCI-compliant hosted card field or tokenization; the raw card number must never reach this app.
+- **Not built yet:** sanctions/PEP screening, transaction monitoring, recipient name checks, limits per customer, audit logging, and admin/back-office tools.
